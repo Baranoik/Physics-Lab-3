@@ -8,6 +8,7 @@
 
 #define FAST_RATE 240
 #define FRAME_RATE 60
+#define FIELD_WIDTH 550
 #define GRAVITY 400
 
 #define DISCRETE 1

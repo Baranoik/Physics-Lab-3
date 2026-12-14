@@ -39,8 +39,8 @@ void read_keys(sf::RenderWindow& window, Scene& scene, int& mode, int& frame, bo
       return;
     }
     if(key == Key::Space) pause = !pause;
-    if(key >= Key::Num1 && key <= Key::Num4){
-      mode = int(key) - int(Key::Num0);
+    if(key == Key::R || (key >= Key::Num1 && key <= Key::Num4)){
+      if(key != Key::R) mode = int(key) - int(Key::Num0);
       scene = Scene();
       frame = 0;
       pause = false;
@@ -50,16 +50,16 @@ void read_keys(sf::RenderWindow& window, Scene& scene, int& mode, int& frame, bo
 
 int main(){
 #if SFML_VERSION_MAJOR >= 3
-  sf::VideoMode screen({1100, 360});
+  sf::VideoMode screen({FIELD_WIDTH * 2, 360});
 #else
-  sf::VideoMode screen(1100, 360);
+  sf::VideoMode screen(FIELD_WIDTH * 2, 360);
 #endif
   sf::RenderWindow window(screen, "Physics");
   window.setKeyRepeatEnabled(false);
   window.setFramerateLimit(60);
 
   Scene scene;
-  int mode = DISCRETE;
+  int mode = CCD;
   int frame = 0;
   bool pause = false;
   sf::Clock timer;
@@ -71,18 +71,16 @@ int main(){
 
     // Замедляем только показ. Один шаг сцены по-прежнему равен 1/60 секунды.
     if(pause) timer.restart();
-    if(timer.getElapsedTime().asMilliseconds() >= 150 && !pause){
+    int delay = frame < 10 ? 150 : 16;
+    if(timer.getElapsedTime().asMilliseconds() >= delay && !pause){
       timer.restart();
       scene.next_frame(mode);
       frame++;
-      if(frame > 30){
-        scene = Scene();
-        frame = 0;
-      }
+
     }
 
     window.setTitle(names[mode] + " | frame " + std::to_string(frame)
-                    + " | hits " + std::to_string(scene.hits) + " | 1-4 mode, Space pause, Esc exit");
+                    + " | hits " + std::to_string(scene.hits) + " | 1-4 mode, R restart, Space pause, Esc exit");
     window.clear(sf::Color(13, 25, 43));
     for(auto wall : scene.walls) draw_body(window, wall, sf::Color::White);
     for(auto body : scene.slow) draw_body(window, body, sf::Color(70, 220, 210));

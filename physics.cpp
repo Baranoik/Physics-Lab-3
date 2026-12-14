@@ -5,13 +5,15 @@
 
 Scene::Scene(){
   walls.push_back({300, 28, 0, 10});
-  walls.push_back({300, 92, 0, 10});
+  for(int i = 0; i < 5; i++){
+    walls.push_back({300, 50.0 + 14*i, 0, 10});
+  }
   walls.push_back({300, 156, 0, 10});
 
   fast.push_back({80, 30, SPEED, 4});
 
   for(int i = 0; i < 10; i++){
-    slow.push_back({40.0 + 15*i, 52.0 + 9*i, 80.0 + 20*i, 5});
+    slow.push_back({40.0 + 15*i, 49.0 + 7*i, 80.0 + 20*i, 5});
   }
 
   for(int i = 0; i < 5; i++){
@@ -20,35 +22,38 @@ Scene::Scene(){
 }
 
 //=================================================
-// На каждой дорожке только одна стенка. После удара путь назад свободен.
-
+// Для каждой дорожки ищем ближайшую преграду по ходу движения.
 void Scene::move_body(Body& body, double time, bool use_ccd){
-  double next_x = body.x + body.speed * time;
+  while(time > 0 && body.speed != 0){
+    bool right = body.speed > 0;
+    double next_x = body.x + body.speed * time;
+    double stop = right ? FIELD_WIDTH - body.size : 0;
+    bool wall_hit = false;
 
-  for(auto wall : walls){
-    if(body.y >= wall.y + wall.size || body.y + body.size <= wall.y){
-      continue;
+    for(const auto& wall : walls){
+      if(body.y >= wall.y + wall.size || body.y + body.size <= wall.y) continue;
+
+      // В режиме 1 быстрый квадрат может перепрыгнуть стенку за один шаг.
+      if(!use_ccd && (next_x > wall.x + wall.size || next_x + body.size < wall.x)) continue;
+
+      double edge = right ? wall.x - body.size : wall.x + wall.size;
+      if(right && (edge < body.x || edge >= stop)) continue;
+      if(!right && (edge > body.x || edge <= stop)) continue;
+      stop = edge;
+      wall_hit = true;
     }
 
-    // В обычном режиме смотрим, где окажется квадрат в конце шага.
-    // Если он уже за стеной, то пропускаем удар. CCD эту проверку пропускает.
-    if(!use_ccd && next_x > wall.x + wall.size){
-      continue;
-    }
-
-    double contact_x = wall.x - body.size;
-    if(body.speed > 0 && body.x <= contact_x && next_x >= contact_x){
-      double time_to_hit = (contact_x - body.x) / body.speed;
-      double time_left = time - time_to_hit;
-
-      body.speed = -body.speed * BOUNCE;
-      body.x = contact_x + body.speed * time_left;
-      hits++;
+    if((right && next_x < stop) || (!right && next_x > stop)){
+      body.x = next_x;
       return;
     }
-  }
 
-  body.x = next_x;
+    // Доезжаем до стенки или края окна и тратим остаток времени на обратный путь.
+    time -= (stop - body.x) / body.speed;
+    body.x = stop;
+    body.speed = -body.speed * BOUNCE;
+    if(wall_hit) hits++;
+  }
 }
 
 //=================================================
